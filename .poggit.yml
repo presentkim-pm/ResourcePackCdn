@@ -1,8 +1,0 @@
----
-branches:
-  - main
-projects:
-  ResourcePackCdn:
-    path: ""
-    icon: "assets/icon.png"
-...

@@ -35,15 +35,17 @@ use pocketmine\resourcepacks\ZippedResourcePack;
 use pocketmine\scheduler\ClosureTask;
 use Symfony\Component\Filesystem\Path;
 
-use function array_merge;
+use function is_string;
 use function rtrim;
-use function strlen;
-use function strrchr;
-use function substr;
 
 final class Main extends PluginBase implements Listener{
 
-    /** @var string[] */
+    /**
+     * CDN urls by "<pack uuid>_<pack version>"
+     *
+     * @var string[]
+     * @phpstan-var array<string, string>
+     */
     private array $cdnUrls = [];
 
     private string $cdnBaseUrl;
@@ -53,8 +55,10 @@ final class Main extends PluginBase implements Listener{
     protected function onEnable() : void{
         $config = $this->getConfig();
         $serverDir = $this->getServer()->getDataPath();
-        $this->cdnBaseUrl = rtrim($config->get("base_url", "https://cdn.example.com/"), "/") . "/";
-        $this->cdnBaseDir = rtrim(Path::join($serverDir, $config->get("base_dir", "./resource_packs")), "/") . "/";
+        $baseUrl = $config->get("base_url", "https://cdn.example.com/");
+        $baseDir = $config->get("base_dir", "./resource_packs");
+        $this->cdnBaseUrl = rtrim(is_string($baseUrl) ? $baseUrl : "https://cdn.example.com/", "/") . "/";
+        $this->cdnBaseDir = rtrim(Path::join($serverDir, is_string($baseDir) ? $baseDir : "./resource_packs"), "/") . "/";
         $this->removeExtension = (bool) $config->get("remove_extension", false);
 
         $this->getServer()->getPluginManager()->registerEvents($this, $this);
@@ -75,14 +79,15 @@ final class Main extends PluginBase implements Listener{
             ){
                 $uuid = $pack->getPackId();
                 $version = $pack->getPackVersion();
-                $key = $uuid . "_" . $version;
+                $key = CdnUrlBuilder::keyOf($uuid, $version);
                 if(isset($this->cdnUrls[$key])){
                     continue;
                 }
-                $cdnUrl = $this->cdnBaseUrl . Path::makeRelative($pack->getPath(), $this->cdnBaseDir);
-                if($this->removeExtension){
-                    $cdnUrl = substr($cdnUrl, 0, -strlen(strrchr($cdnUrl, ".")));
-                }
+                $cdnUrl = CdnUrlBuilder::build(
+                    $this->cdnBaseUrl,
+                    Path::makeRelative($pack->getPath(), $this->cdnBaseDir),
+                    $this->removeExtension
+                );
                 $this->getLogger()->info("Registered CDN URL for {$pack->getPackName()}_v$version ($uuid) : $cdnUrl");
                 $this->cdnUrls[$key] = $cdnUrl;
             }
@@ -93,7 +98,7 @@ final class Main extends PluginBase implements Listener{
     public function onDataPacketSend(DataPacketSendEvent $event) : void{
         foreach($event->getPackets() as $packet){
             if($packet instanceof ResourcePacksInfoPacket){
-                $packet->cdnUrls = array_merge($this->cdnUrls, $packet->cdnUrls);
+                $packet->resourcePackEntries = CdnUrlBuilder::applyTo($this->cdnUrls, $packet->resourcePackEntries);
             }
         }
     }
