@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1 (2026-12-02)
+
+### 🔧 Changes
+- The CDN urls are filled in by [resourcepack-register](https://github.com/presentkim-pm/resourcepack-register) 2.2's
+  `CdnUrlRegister` instead of a packet listener of this plugin. It still applies them last, to every listed pack, and
+  stops when the plugin is disabled.
+
 ## 2.0.0 (2026-11-27)
 
 The Poggit plugin version for the original [pmmp/PocketMine-MP](https://github.com/pmmp/PocketMine-MP) 5.x (1.0.1) is kept
