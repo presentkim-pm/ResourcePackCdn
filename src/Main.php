@@ -27,9 +27,7 @@ declare(strict_types=1);
 
 namespace kim\present\resourcepackcdn;
 
-use pocketmine\event\Listener;
-use pocketmine\event\server\DataPacketSendEvent;
-use pocketmine\network\mcpe\protocol\ResourcePacksInfoPacket;
+use kim\present\register\resourcepack\CdnUrlRegister;
 use pocketmine\plugin\PluginBase;
 use pocketmine\resourcepacks\ZippedResourcePack;
 use pocketmine\scheduler\ClosureTask;
@@ -38,15 +36,7 @@ use Symfony\Component\Filesystem\Path;
 use function is_string;
 use function rtrim;
 
-final class Main extends PluginBase implements Listener{
-
-    /**
-     * CDN urls by "<pack uuid>_<pack version>"
-     *
-     * @var string[]
-     * @phpstan-var array<string, string>
-     */
-    private array $cdnUrls = [];
+final class Main extends PluginBase{
 
     private string $cdnBaseUrl;
     private string $cdnBaseDir;
@@ -60,8 +50,6 @@ final class Main extends PluginBase implements Listener{
         $this->cdnBaseUrl = rtrim(is_string($baseUrl) ? $baseUrl : "https://cdn.example.com/", "/") . "/";
         $this->cdnBaseDir = rtrim(Path::join($serverDir, is_string($baseDir) ? $baseDir : "./resource_packs"), "/") . "/";
         $this->removeExtension = (bool) $config->get("remove_extension", false);
-
-        $this->getServer()->getPluginManager()->registerEvents($this, $this);
 
         // Run matching immediately to check for resource packs added before this plugin.
         $this->matchPackInCdnDir();
@@ -79,8 +67,7 @@ final class Main extends PluginBase implements Listener{
             ){
                 $uuid = $pack->getPackId();
                 $version = $pack->getPackVersion();
-                $key = CdnUrlBuilder::keyOf($uuid, $version);
-                if(isset($this->cdnUrls[$key])){
+                if(CdnUrlRegister::get($this, $uuid, $version) !== null){
                     continue;
                 }
                 $cdnUrl = CdnUrlBuilder::build(
@@ -89,16 +76,8 @@ final class Main extends PluginBase implements Listener{
                     $this->removeExtension
                 );
                 $this->getLogger()->info("Registered CDN URL for {$pack->getPackName()}_v$version ($uuid) : $cdnUrl");
-                $this->cdnUrls[$key] = $cdnUrl;
-            }
-        }
-    }
-
-    /** @priority HIGHEST */
-    public function onDataPacketSend(DataPacketSendEvent $event) : void{
-        foreach($event->getPackets() as $packet){
-            if($packet instanceof ResourcePacksInfoPacket){
-                $packet->resourcePackEntries = CdnUrlBuilder::applyTo($this->cdnUrls, $packet->resourcePackEntries);
+                // Filled in for the listed pack, also when another plugin registered it, unless it already has a url
+                CdnUrlRegister::set($this, $uuid, $version, $cdnUrl);
             }
         }
     }

@@ -27,8 +27,6 @@ declare(strict_types=1);
 
 namespace kim\present\resourcepackcdn;
 
-use pocketmine\network\mcpe\protocol\types\resourcepacks\ResourcePackInfoEntry;
-
 use function explode;
 use function implode;
 use function pathinfo;
@@ -36,7 +34,6 @@ use function rawurlencode;
 use function rtrim;
 use function str_replace;
 use function strlen;
-use function strtolower;
 use function substr;
 
 use const PATHINFO_EXTENSION;
@@ -68,44 +65,4 @@ final class CdnUrlBuilder{
         return rtrim($baseUrl, "/") . "/" . implode("/", $segments);
     }
 
-    /**
-     * Returns the entries with the CDN url filled in, leaving alone entries that already have one.
-     * The protocol's entries are immutable, so the matching entries are rebuilt.
-     *
-     * @param string[] $cdnUrls CDN urls by "<pack uuid>_<pack version>"
-     * @phpstan-param array<string, string> $cdnUrls
-     * @param ResourcePackInfoEntry[] $entries
-     * @phpstan-param list<ResourcePackInfoEntry> $entries
-     *
-     * @return ResourcePackInfoEntry[]
-     * @phpstan-return list<ResourcePackInfoEntry>
-     */
-    public static function applyTo(array $cdnUrls, array $entries) : array{
-        $result = [];
-        foreach($entries as $entry){
-            $cdnUrl = $cdnUrls[self::keyOf($entry->getPackId()->toString(), $entry->getVersion())] ?? null;
-            if($cdnUrl === null || $entry->getCdnUrl() !== ""){
-                $result[] = $entry;
-                continue;
-            }
-            $result[] = new ResourcePackInfoEntry(
-                $entry->getPackId(),
-                $entry->getVersion(),
-                $entry->getSizeBytes(),
-                $entry->getEncryptionKey(),
-                $entry->getSubPackName(),
-                $entry->getContentId(),
-                $entry->hasScripts(),
-                $entry->isAddonPack(),
-                $entry->isRtxCapable(),
-                $cdnUrl
-            );
-        }
-        return $result;
-    }
-
-    /** Key of the CDN url map for a pack. */
-    public static function keyOf(string $uuid, string $version) : string{
-        return strtolower($uuid) . "_" . $version;
-    }
 }
